@@ -27,6 +27,38 @@ For `pull_request` events from forks, GitHub always issues a read-only `GITHUB_T
 In contrast, `pull_request_target` events run in the context of the base repository with the permissions declared in the workflow.
 This is safe for the BackportBot, since it never checks out or executes code from the pull request, and only users with triage permissions can add labels.
 
+Note that GitHub blocks `pull_request_target` workflows in public repositories by default, unless an Actions policy allows them.
+Public repositories therefore need an Actions policy for the repository or the organization that allows `pull_request_target` for the BackportBot workflow.
+Ideally, the policy should only apply to the BackportBot workflow (for example, `.github/workflows/backport-bot.yml`) and allow all events the workflow uses (`issues`, `pull_request_target`, and `push`).
+
+A repository administrator can create such a policy in the repository settings or via the REST API, for example as follows.
+
+[source,shell]
+----
+gh api --method POST -H "X-GitHub-Api-Version: 2026-03-10" \
+  repos/<owner>/<repo>/actions/policies --input - <<'EOF'
+{
+  "name": "Allow pull_request_target for Backport Bot",
+  "target": "actions",
+  "enforcement": "active",
+  "conditions": {
+    "workflow_path": {
+      "include": [".github/workflows/backport-bot.yml"],
+      "exclude": []
+    }
+  },
+  "rules": [
+    {
+      "type": "restrict_action_events",
+      "parameters": {
+        "allowed_events": ["issues", "pull_request_target", "push"]
+      }
+    }
+  ]
+}
+EOF
+----
+
 ==== Pushing to Branch
 
 You can create a backport by pushing to a branch that ends in `.x` with `Fixes: gh-<number>` in the commit message.

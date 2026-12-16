@@ -1,22 +1,60 @@
 name: Release
+
 on:
-  push:
-    tags:
-      - "v*.*.*"
+  workflow_dispatch:
+
+env:
+  GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
 jobs:
   build-and-release:
-    runs-on: 'ubuntu-latest'
+    if: github.ref == 'refs/heads/main'
+    permissions:
+      contents: write
+
+    runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           show-progress: false
-      - uses: spring-io/spring-gradle-build-action@v2
+
+      - uses: spring-io/spring-gradle-build-action@99a2aa4bd02e3a216fdbc574e256ec860f791d4c # v2.0.7
         with:
           java-version: 17
 
-      - run: ./gradlew build
+      - name: Build, Tag and Release
+        run: |
+          git config --global user.name 'Spring Builds'
+          git config --global user.email 'builds@springframework.org'
 
-      - uses: softprops/action-gh-release@v3
-        with:
-          files: build/libs/*.jar
+          snapshotVersion=$(sed -n 's/^version=//p' gradle.properties)
+          releaseVersion=${snapshotVersion%-SNAPSHOT}
+          if [ "$releaseVersion" = "$snapshotVersion" ]; then
+            echo "::error::Version '$snapshotVersion' in gradle.properties is not a SNAPSHOT"
+            exit 1
+          fi
+          echo "Target Release Version: $releaseVersion"
+
+          sed -i "s/^version=.*/version=$releaseVersion/" gradle.properties
+          ./gradlew build
+
+          jar="build/libs/backport-bot-$releaseVersion.jar"
+          checksum=$(sha256sum "$jar" | cut -d ' ' -f 1)
+
+          # The action downloads exactly this jar from the release and verifies its checksum,
+          # so a commit SHA of this repository fully determines the code being run
+          sed -i -E "s/^(\s+BACKPORT_BOT_VERSION: ).*/\1$releaseVersion/; s/^(\s+BACKPORT_BOT_SHA256: ).*/\1$checksum/" action.yml
+          sed -i -E "s|(uses: spring-io/backport-bot@)v[0-9.]+|\1v$releaseVersion|; s|(spring-io/backport-bot@<sha> # )v[0-9.]+|\1v$releaseVersion|" README.adoc
+
+          git commit -a -m "Release version \`$releaseVersion\`"
+          git tag "v$releaseVersion"
+          git push --atomic origin HEAD:main "refs/tags/v$releaseVersion"
+
+          RELEASE_URL=$(gh release create "v$releaseVersion" "$jar" --verify-tag --generate-notes)
+          echo "::notice title=Release Page::$RELEASE_URL"
+
+          IFS=. read -r major minor patch <<< "$releaseVersion"
+          nextVersion="$major.$minor.$((patch + 1))-SNAPSHOT"
+          sed -i "s/^version=.*/version=$nextVersion/" gradle.properties
+          git commit -a -m "Next development version"
+          git push origin HEAD:main

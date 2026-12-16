@@ -119,6 +119,9 @@ jobs:
 
 Add the workflow to every maintenance branch.
 
+The action can also be pinned to a commit SHA, for example `uses: spring-io/backport-bot@<sha> # v0.0.4`.
+Its `action.yml` refers to the exact release jar and its SHA-256 checksum, which is verified before running it, so the commit SHA fully determines the code being run.
+
 The job-level `if:` condition ensures that the job only runs for `push` events and `for: backport-to-<branch-name>` labels.
 Without it, every label applied to an issue or pull request (for example, `type: bug`) triggers a full run that downloads and launches the BackportBot only for it to do nothing.
 Note that the expression must be quoted, since the `'for: backport-to-'` literal contains `: `, which is not allowed in a plain YAML scalar.

@@ -9,25 +9,29 @@ inputs:
 runs:
   using: composite
   steps:
-    - uses: actions/setup-java@v6
+    - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
       with:
         distribution: temurin
         java-version: 17
 
-    - name: Download Backport Bot jar and run
+    - name: Download Backport Bot jar, verify and run
       shell: bash
       run: |
         work_dir="$(mktemp -d "$RUNNER_TEMP/backport-bot.XXXXXX")"
-        gh release download "$ACTION_VERSION" --repo spring-io/backport-bot --pattern "backport-bot-*.jar" --dir "$work_dir"
+        jar="$work_dir/backport-bot-$BACKPORT_BOT_VERSION.jar"
+        gh release download "v$BACKPORT_BOT_VERSION" --repo spring-io/backport-bot \
+              --pattern "backport-bot-$BACKPORT_BOT_VERSION.jar" --dir "$work_dir"
 
-        jars=( "$work_dir"/*.jar )
+        echo "$BACKPORT_BOT_SHA256  $jar" | sha256sum --check --strict -
 
-        java -jar "${jars[0]}" \
+        java -jar "$jar" \
               --github.accessToken="$GH_TOKEN" \
               --github.event_name "$GITHUB_EVENT_NAME" \
               --github.event "$GITHUB_EVENT"
       env:
         GH_TOKEN: ${{ inputs.token }}
-        ACTION_VERSION: ${{ github.action_ref }}
+        # Both values are rewritten by the release workflow: do not edit manually
+        BACKPORT_BOT_VERSION: 0.0.4
+        BACKPORT_BOT_SHA256: 607e9043d1ec6e0a47db7881ecc8b5bae517e5dfa2d9bc143b9018d487e53724
         GITHUB_EVENT: ${{ toJSON(github.event) }}
         SPRING_MAIN_BANNERMODE: off

@@ -31,7 +31,7 @@ runs:
       env:
         GH_TOKEN: ${{ inputs.token }}
         # Both values are rewritten by the release workflow: do not edit manually
-        BACKPORT_BOT_VERSION: 0.0.4
-        BACKPORT_BOT_SHA256: 607e9043d1ec6e0a47db7881ecc8b5bae517e5dfa2d9bc143b9018d487e53724
+        BACKPORT_BOT_VERSION: 0.0.5
+        BACKPORT_BOT_SHA256: dfb1731efe93f10c3606a4a4b6a9c7f3dde6f3457a9b4de0cd638870190cf15b
         GITHUB_EVENT: ${{ toJSON(github.event) }}
         SPRING_MAIN_BANNERMODE: off
